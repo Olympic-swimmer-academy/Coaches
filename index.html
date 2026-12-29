@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="OSA Coaches" />
+  <title>Olympic Swimmer Academy | بوابة المدربين والإدارة</title>
+  <link rel="icon" type="image/jpeg" href="./logo.jpg" />
+  <link rel="apple-touch-icon" href="./logo.jpg" />
+  <link rel="manifest" href="./manifest-coach.json" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Cairo', sans-serif;
+      background: linear-gradient(180deg, #f0f9ff 0%, #f8fafc 45%, #f1f5f9 100%);
+    }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(226, 232, 240, 0.95);
+    }
+    @media print {
+      body * { visibility: hidden; }
+      #coach-qr-printable, #coach-qr-printable * { visibility: visible; }
+      #coach-qr-printable {
+        position: fixed;
+        inset: 0;
+        margin: auto;
+        width: 340px;
+        height: fit-content;
+        border: 2px solid #0284c7 !important;
+        box-shadow: none !important;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="text-slate-800 min-h-screen">
+
+  <header class="bg-slate-900 text-white sticky top-0 z-30 border-b border-sky-900/50 shadow-lg no-print">
+    <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <img src="./logo.jpg" alt="Olympic Swimmer Academy" class="w-11 h-11 rounded-2xl object-cover bg-white border border-sky-400/40 shadow" />
+        <div>
+          <h1 class="text-base md:text-lg font-extrabold">Olympic Swimmer Academy</h1>
+          <p class="text-xs text-slate-300">بوابة المدربين • الحضور بالـ QR • المستحقات</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="db-status" class="text-[11px] px-2.5 py-1 rounded-full font-bold bg-slate-800 text-slate-300 border border-slate-700">جارٍ التحقق...</span>
+        <button type="button" id="install-app-btn" onclick="installPWA()" class="hidden text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl font-bold transition shadow">
+          📲 تثبيت التطبيق
+        </button>
+        <button type="button" onclick="toggleDbConfig()" class="text-xs bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 px-3 py-1.5 rounded-xl font-bold transition">إعدادات الربط</button>
+        <button type="button" id="logout-btn" onclick="logoutPortal()" class="hidden text-xs bg-rose-600/20 hover:bg-rose-600/30 text-rose-200 border border-rose-500/40 px-3 py-1.5 rounded-xl font-bold transition">خروج</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="toast" class="hidden fixed bottom-5 left-5 z-50 px-5 py-3 rounded-2xl shadow-2xl text-white font-bold text-sm no-print"></div>
+
+  <main class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- إعدادات Supabase -->
+    <section id="db-config-panel" class="hidden glass-card rounded-2xl p-5 shadow-sm border-r-4 border-r-sky-500 space-y-3 no-print">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-extrabold text-slate-900">ربط قاعدة بيانات Supabase</h2>
+        <button type="button" onclick="toggleDbConfig()" class="text-xs text-slate-500 hover:text-slate-800 font-bold">إغلاق</button>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <input id="cfg-sb-url" type="url" dir="ltr" placeholder="Project URL" class="border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-left outline-none focus:border-sky-500" />
+        <input id="cfg-sb-key" type="password" dir="ltr" placeholder="Anon API Key" class="border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-left outline-none focus:border-sky-500" />
+      </div>
+      <button type="button" onclick="saveDbConfig()" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold px-4 py-2 rounded-xl transition">حفظ الاتصال وتحديث البيانات</button>
+    </section>
+
+    <!-- شاشة تسجيل الدخول -->
+    <section id="login-view" class="max-w-md mx-auto glass-card rounded-3xl p-6 md:p-8 shadow-xl space-y-5 mt-4 no-print">
+      <div class="text-center space-y-2">
+        <img src="./logo.jpg" alt="OSA Logo" class="w-16 h-16 mx-auto rounded-2xl object-cover border border-sky-200 shadow-sm bg-white" />
+        <div>
+          <span class="inline-block text-[11px] font-extrabold bg-sky-50 text-sky-700 border border-sky-100 px-3 py-1 rounded-full">دخول الكباتن والإدارة</span>
+          <h2 class="text-xl font-extrabold text-slate-900 pt-1">تسجيل الدخول إلى البوابة</h2>
+          <p class="text-xs text-slate-500">أدخل الاسم والكود الخاص بك لعرض مجموعاتك والـ QR ومستحقاتك.</p>
+        </div>
+      </div>
+
+      <form onsubmit="handlePortalLogin(event)" class="space-y-4">
+        <div>
+          <label for="login-name" class="block text-xs font-bold text-slate-700 mb-1">الاسم</label>
+          <input id="login-name" type="text" required autocomplete="off" placeholder="أدخل الاسم بالكامل"
+            class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-sky-500" />
+        </div>
+
+        <div>
+          <label for="login-code" class="block text-xs font-bold text-slate-700 mb-1">الكود</label>
+          <input id="login-code" type="text" required autocomplete="off" placeholder="أدخل الكود الخاص بك"
+            class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold outline-none focus:border-sky-500" />
+        </div>
+
+        <button type="submit" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-extrabold py-3 rounded-xl shadow transition text-sm">
+          دخول البوابة
+        </button>
+      </form>
+    </section>
+
+    <!-- عرض المدرب -->
+    <section id="coach-view" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 glass-card rounded-2xl p-5 shadow-sm flex flex-col justify-between gap-4 border-r-4 border-r-emerald-500 no-print">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 id="coach-welcome-name" class="text-xl font-extrabold text-slate-900"></h2>
+                <span id="coach-welcome-code" class="font-mono text-xs font-extrabold bg-slate-100 text-slate-800 px-2.5 py-0.5 rounded-lg border border-slate-200"></span>
+              </div>
+              <p id="coach-welcome-meta" class="text-xs text-slate-500 mt-1"></p>
+            </div>
+            <button type="button" onclick="refreshPortalData()" class="bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-bold px-4 py-2 rounded-xl transition">
+              تحديث البيانات
+            </button>
+          </div>
+
+          <!-- ملخص الساعات والراتب -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div class="bg-slate-50 border border-slate-100 rounded-xl p-3.5">
+              <p class="text-[11px] font-bold text-slate-500">عدد الساعات</p>
+              <p id="stat-hours" class="text-xl font-extrabold text-slate-900 mt-0.5">0</p>
+            </div>
+            <div class="bg-slate-50 border border-slate-100 rounded-xl p-3.5">
+              <p class="text-[11px] font-bold text-slate-500">سعر الساعة</p>
+              <p id="stat-rate" class="text-xl font-extrabold text-sky-700 mt-0.5">0 ج.م</p>
+            </div>
+            <div class="bg-emerald-50/70 border border-emerald-100 rounded-xl p-3.5">
+              <p class="text-[11px] font-bold text-emerald-700">مكافأة</p>
+              <p id="stat-bonus" class="text-xl font-extrabold text-emerald-600 mt-0.5">0 ج.م</p>
+            </div>
+            <div class="bg-rose-50/70 border border-rose-100 rounded-xl p-3.5">
+              <p class="text-[11px] font-bold text-rose-700">خصم</p>
+              <p id="stat-deduction" class="text-xl font-extrabold text-rose-600 mt-0.5">0 ج.م</p>
+            </div>
+            <div class="col-span-2 bg-teal-50/80 border border-teal-200 rounded-xl p-3.5">
+              <p class="text-[11px] font-bold text-teal-800">توتال القبض المستحق</p>
+              <p id="stat-net-pay" class="text-2xl font-extrabold text-teal-700 mt-0.5">0 ج.م</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- كارت QR الخاص بالمدرب -->
+        <div id="coach-qr-printable" class="glass-card rounded-2xl p-5 shadow-sm text-center space-y-3 border-t-4 border-t-sky-600">
+          <div class="flex items-center justify-center gap-2">
+            <img src="./logo.jpg" alt="OSA" class="w-8 h-8 rounded-lg object-cover bg-white border border-slate-200" />
+            <div class="text-right">
+              <p class="text-xs font-extrabold text-slate-900">كارت حضور المدرب (QR)</p>
+              <p class="text-[10px] text-slate-500">Olympic Swimmer Academy</p>
+            </div>
+          </div>
+          <div id="coach-qr-box" class="flex justify-center py-1"></div>
+          <p id="coach-qr-label-name" class="text-sm font-extrabold text-slate-900"></p>
+          <p id="coach-qr-label-code" class="font-mono text-xs font-extrabold bg-slate-100 text-sky-800 border border-slate-200 px-3 py-1 rounded-lg inline-block"></p>
+          <div class="pt-1 no-print">
+            <button type="button" onclick="window.print()" class="w-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold py-2 rounded-xl transition">
+              طباعة / حفظ كارت الـ QR
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- مجاميع المدرب وسباحوه وملاحظاتهم -->
+      <div id="coach-groups-container" class="space-y-5 no-print"></div>
+    </section>
+
+    <!-- عرض الإدارة -->
+    <section id="admin-view" class="hidden space-y-6 no-print">
+      <div class="glass-card rounded-2xl p-5 shadow-sm border-r-4 border-r-sky-600 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span class="text-[11px] font-extrabold bg-sky-100 text-sky-800 px-2.5 py-0.5 rounded-full">وضع الإدارة</span>
+          <h2 class="text-lg font-extrabold text-slate-900 mt-1">حضور المدربين بالـ QR وإدارة المستحقات</h2>
+          <p class="text-xs text-slate-500">أي تعديل تحفظه هنا يظهر مباشرة للكابتن عند دخوله باسمه وكوده.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="exportCoachesPayrollCSV()" class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition">تصدير كشف المستحقات (CSV)</button>
+          <button type="button" onclick="refreshPortalData()" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition">مزامنة من السحابة</button>
+        </div>
+      </div>
+
+      <!-- قسم تسجيل حضور المدربين بالـ QR -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="glass-card rounded-2xl p-6 shadow-sm space-y-4">
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">تسجيل حضور المدربين (QR / باركود)</h3>
+            <p class="text-xs text-slate-500 mt-0.5">امسح كود الـ QR الخاص بالمدرب بالكاميرا أو اكتبه يدوياً لتسجيل حضوره اليوم.</p>
+          </div>
+
+          <form onsubmit="handleCoachScanSubmit(event)" class="flex gap-2">
+            <input id="admin-scan-code" type="text" required autocomplete="off" placeholder="أدخل كود المدرب"
+              class="flex-1 border-2 border-slate-200 focus:border-sky-500 rounded-xl px-4 py-2.5 text-sm font-mono font-bold outline-none" />
+            <button type="submit" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold px-5 py-2.5 rounded-xl transition">تسجيل حضور</button>
+          </form>
+
+          <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+            <span class="text-xs font-bold text-slate-600">مسح بالكاميرا:</span>
+            <div class="flex gap-2">
+              <button type="button" onclick="startCoachCameraScanner()" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3.5 py-2 rounded-xl transition">تشغيل الكاميرا</button>
+              <button type="button" onclick="stopCoachCameraScanner()" class="text-xs bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-3.5 py-2 rounded-xl transition">إيقاف</button>
+            </div>
+          </div>
+
+          <div id="coach-qr-reader" class="w-full rounded-xl overflow-hidden bg-slate-950/5"></div>
+          <div id="coach-scan-feedback" class="hidden p-3.5 rounded-xl border text-xs font-bold"></div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-6 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base font-extrabold text-slate-900">سجل حضور المدربين</h3>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="exportCoachAttendanceCSV()" class="text-xs bg-teal-600 hover:bg-teal-700 text-white font-bold px-3 py-1.5 rounded-xl transition">
+                تصدير الحضور (CSV)
+              </button>
+              <span id="coach-att-today-count" class="text-xs font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 rounded-full">حضور اليوم: 0</span>
+            </div>
+          </div>
+          <div class="overflow-x-auto max-h-[300px]">
+            <table class="w-full text-xs text-right">
+              <thead class="bg-slate-100 text-slate-600 sticky top-0">
+                <tr>
+                  <th class="p-2.5 rounded-r-lg">التاريخ</th>
+                  <th class="p-2.5">الوقت</th>
+                  <th class="p-2.5">الكود</th>
+                  <th class="p-2.5 rounded-l-lg">المدرب</th>
+                </tr>
+              </thead>
+              <tbody id="admin-coach-att-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- إدارة الساعات والرواتب -->
+      <div class="glass-card rounded-2xl p-6 shadow-sm space-y-4">
+        <h3 class="text-base font-extrabold text-slate-900">تعديل الساعات وسعر الساعة والمكافآت والخصومات</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label for="admin-coach-select" class="block text-xs font-bold text-slate-700 mb-1">اختر المدرب</label>
+            <select id="admin-coach-select" onchange="loadCoachIntoAdminForm()" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold bg-white outline-none focus:border-sky-500"></select>
+          </div>
+          <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 flex items-center justify-between">
+            <div>
+              <p class="text-xs text-slate-500 font-bold">إجمالي القبض المحسوب للمدرب</p>
+              <p id="admin-preview-pay" class="text-xl font-extrabold text-teal-700 mt-0.5">0 ج.م</p>
+            </div>
+            <span id="admin-selected-code" class="font-mono text-xs font-extrabold bg-white border border-slate-200 px-3 py-1 rounded-xl text-slate-800">-</span>
+          </div>
+        </div>
+
+        <form onsubmit="saveAdminCoachPayroll(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
+          <div>
+            <label for="adm-hours" class="block text-xs font-bold text-slate-700 mb-1">عدد الساعات</label>
+            <input id="adm-hours" type="number" step="0.5" min="0" oninput="updateAdminPayPreview()" required class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold outline-none focus:border-sky-500" />
+          </div>
+
+          <div>
+            <label for="adm-rate" class="block text-xs font-bold text-slate-700 mb-1">سعر الساعة (ج.م)</label>
+            <input id="adm-rate" type="number" step="1" min="0" oninput="updateAdminPayPreview()" required class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold outline-none focus:border-sky-500" />
+          </div>
+
+          <div>
+            <label for="adm-bonus" class="block text-xs font-bold text-slate-700 mb-1">مكافأة (ج.م)</label>
+            <input id="adm-bonus" type="number" step="1" min="0" oninput="updateAdminPayPreview()" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold outline-none focus:border-sky-500" />
+          </div>
+
+          <div>
+            <label for="adm-deduction" class="block text-xs font-bold text-slate-700 mb-1">خصم (ج.م)</label>
+            <input id="adm-deduction" type="number" step="1" min="0" oninput="updateAdminPayPreview()" class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold outline-none focus:border-sky-500" />
+          </div>
+
+          <div class="sm:col-span-2 lg:col-span-4 flex justify-end pt-1">
+            <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold px-6 py-2.5 rounded-xl shadow transition text-sm">
+              حفظ بيانات المدرب ومستحقاته
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const ADMIN_NAME = 'Hossam Hassan';
+    const ADMIN_CODE = 'OSA-Admin';
+    const ADMIN_STORAGE_KEY = 'osa_academy_v2_11_state';
+    const PORTAL_CFG_KEY = 'osa_coach_portal_cfg';
+    const COACH_ATT_KEY = 'osa_coach_attendance_local';
+
+    const DEFAULT_SB_URL = '';
+    const DEFAULT_SB_KEY = '';
+
+    let sbClient = null;
+    let currentSession = null;
+    let html5CoachScanner = null;
+    let deferredInstallPrompt = null;
+
+    let portalData = {
+      branches: [],
+      schedules: [],
+      coaches: [],
+      swimmers: [],
+      coachAttendance: []
+    };
+
+    // دعم تثبيت التطبيق (PWA)
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      document.getElementById('install-app-btn')?.classList.remove('hidden');
+    });
+
+    async function installPWA() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      document.getElementById('install-app-btn')?.classList.add('hidden');
+    }
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `fixed bottom-5 left-5 z-50 px-5 py-3 rounded-2xl shadow-2xl text-white font-bold text-sm no-print ${isError ? 'bg-rose-600' : 'bg-slate-900'}`;
+      el.classList.remove('hidden');
+      clearTimeout(window.__portalToast);
+      window.__portalToast = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function getSavedCloudConfig() {
+      try {
+        const localSaved = JSON.parse(localStorage.getItem(PORTAL_CFG_KEY) || '{}');
+        if (localSaved.url && localSaved.key) return localSaved;
+      } catch {}
+      try {
+        const adminState = JSON.parse(localStorage.getItem(ADMIN_STORAGE_KEY) || '{}');
+        if (adminState.cloud?.url && adminState.cloud?.key) {
+          return { url: adminState.cloud.url, key: adminState.cloud.key };
+        }
+      } catch {}
+      return { url: DEFAULT_SB_URL, key: DEFAULT_SB_KEY };
+    }
+
+    function toggleDbConfig() {
+      const panel = document.getElementById('db-config-panel');
+      const cfg = getSavedCloudConfig();
+      document.getElementById('cfg-sb-url').value = cfg.url || '';
+      document.getElementById('cfg-sb-key').value = cfg.key || '';
+      panel.classList.toggle('hidden');
+    }
+
+    async function saveDbConfig() {
+      const url = document.getElementById('cfg-sb-url').value.trim();
+      const key = document.getElementById('cfg-sb-key').value.trim();
+      if (!url || !key) return showToast('أدخل رابط ومفتاح Supabase', true);
+      localStorage.setItem(PORTAL_CFG_KEY, JSON.stringify({ url, key }));
+      initSupabase();
+      document.getElementById('db-config-panel').classList.add('hidden');
+      await refreshPortalData();
+      showToast('تم حفظ إعدادات الربط');
+    }
+
+    function initSupabase() {
+      const cfg = getSavedCloudConfig();
+      const badge = document.getElementById('db-status');
+      if (cfg.url && cfg.key && window.supabase) {
+        sbClient = window.supabase.createClient(cfg.url, cfg.key);
+        badge.textContent = 'متصل بـ Supabase';
+        badge.className = 'text-[11px] px-2.5 py-1 rounded-full font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
+      } else {
+        sbClient = null;
+        badge.textContent = 'وضع محلي احتياطي';
+        badge.className = 'text-[11px] px-2.5 py-1 rounded-full font-bold bg-amber-500/20 text-amber-200 border border-amber-400/30';
+      }
+    }
+
+    function loadLocalCoachAttendance() {
+      try {
+        return JSON.parse(localStorage.getItem(COACH_ATT_KEY) || '[]');
+      } catch {
+        return [];
+      }
+    }
+
+    function saveLocalCoachAttendance(list) {
+      localStorage.setItem(COACH_ATT_KEY, JSON.stringify(list));
+    }
+
+    async function fetchPortalData() {
+      let localAtt = loadLocalCoachAttendance();
+
+      if (sbClient) {
+        const [brRes, schRes, coRes, swRes, caRes] = await Promise.all([
+          sbClient.from('branches').select('*'),
+          sbClient.from('schedules').select('*'),
+          sbClient.from('coaches').select('*'),
+          sbClient.from('swimmers').select('*'),
+          sbClient.from('coach_attendance').select('*').order('created_at', { ascending: false })
+        ]);
+
+        if (!brRes.error && !schRes.error && !coRes.error && !swRes.error) {
+          const attRows = (!caRes.error && Array.isArray(caRes.data))
+            ? caRes.data.map(a => ({
+                id: a.id,
+                coachId: a.coach_id,
+                coachCode: a.coach_code || '',
+                coachName: a.coach_name || '',
+                date: a.attendance_date,
+                time: a.attendance_time || ''
+              }))
+            : localAtt;
+
+          if (!caRes.error && Array.isArray(caRes.data)) {
+            saveLocalCoachAttendance(attRows);
+          }
+
+          portalData = {
+            branches: (brRes.data || []).map(b => ({ id: b.id, name: b.name })),
+            schedules: (schRes.data || []).map(s => ({
+              id: s.id,
+              section: s.section,
+              name: s.name,
+              days: s.days,
+              time: s.time,
+              branchId: s.branch_id || 'ALL'
+            })),
+            coaches: (coRes.data || []).map(c => ({
+              id: c.id,
+              code: c.code || '',
+              name: c.name || '',
+              phone: c.phone || '',
+              branchId: c.branch_id || 'ALL',
+              scheduleIds: Array.isArray(c.schedule_ids) ? c.schedule_ids : [],
+              hoursWorked: Number(c.hours_worked || 0),
+              hourlyRate: Number(c.hourly_rate || 0),
+              bonus: Number(c.bonus || 0),
+              deduction: Number(c.deduction || 0)
+            })),
+            swimmers: (swRes.data || []).map(sw => ({
+              id: sw.id,
+              code: sw.code || '',
+              name: sw.name || '',
+              branchId: sw.branch_id || '',
+              scheduleId: sw.schedule_id || '',
+              coachId: sw.coach_id || '',
+              category: sw.category || '',
+              remainingSessions: Number(sw.remaining_sessions || 0),
+              totalSessions: Number(sw.total_sessions || 0),
+              coachNote: sw.coach_note || ''
+            })),
+            coachAttendance: attRows
+          };
+          return;
+        }
+      }
+
+      try {
+        const raw = JSON.parse(localStorage.getItem(ADMIN_STORAGE_KEY) || '{}');
+        portalData = {
+          branches: raw.branches || [],
+          schedules: raw.schedules || [],
+          coaches: (raw.coaches || []).map(c => ({
+            ...c,
+            code: c.code || '',
+            hoursWorked: Number(c.hoursWorked || 0),
+            hourlyRate: Number(c.hourlyRate || 0),
+            bonus: Number(c.bonus || 0),
+            deduction: Number(c.deduction || 0)
+          })),
+          swimmers: (raw.swimmers || []).map(sw => ({
+            ...sw,
+            coachNote: sw.coachNote || sw.coach_note || ''
+          })),
+          coachAttendance: localAtt
+        };
+      } catch {}
+    }
+
+    function normalizeText(v) {
+      return String(v || '').trim().replace(/\s+/g, ' ').toLowerCase();
+    }
+
+    async function handlePortalLogin(e) {
+      e.preventDefault();
+      const inputName = document.getElementById('login-name').value.trim();
+      const inputCode = document.getElementById('login-code').value.trim();
+
+      if (normalizeText(inputName) === normalizeText(ADMIN_NAME) && inputCode === ADMIN_CODE) {
+        currentSession = { role: 'admin', name: ADMIN_NAME, code: ADMIN_CODE };
+        await refreshPortalData();
+        renderActiveView();
+        showToast('مرحباً بك في وضع الإدارة');
+        return;
+      }
+
+      await fetchPortalData();
+      const matchedCoach = portalData.coaches.find(c =>
+        normalizeText(c.name) === normalizeText(inputName) &&
+        String(c.code || '').trim().toUpperCase() === inputCode.toUpperCase()
+      );
+
+      if (!matchedCoach) {
+        return showToast('تأكد من صحة الاسم والكود المسجل للمدرب', true);
+      }
+
+      currentSession = { role: 'coach', coachId: matchedCoach.id };
+      renderActiveView();
+      showToast(`أهلاً بك ${matchedCoach.name}`);
+    }
+
+    function logoutPortal() {
+      stopCoachCameraScanner();
+      currentSession = null;
+      document.getElementById('login-view').classList.remove('hidden');
+      document.getElementById('coach-view').classList.add('hidden');
+      document.getElementById('admin-view').classList.add('hidden');
+      document.getElementById('logout-btn').classList.add('hidden');
+      document.getElementById('login-name').value = '';
+      document.getElementById('login-code').value = '';
+    }
+
+    async function refreshPortalData() {
+      await fetchPortalData();
+      if (currentSession) {
+        renderActiveView();
+      }
+    }
+
+    function getBranchName(branchId) {
+      if (!branchId || branchId === 'ALL') return 'كل الفروع';
+      return portalData.branches.find(b => b.id === branchId)?.name || 'غير محدد';
+    }
+
+    function calculateNetPay(coach) {
+      const hours = Number(coach.hoursWorked || 0);
+      const rate = Number(coach.hourlyRate || 0);
+      const bonus = Number(coach.bonus || 0);
+      const deduction = Number(coach.deduction || 0);
+      return Math.max(0, (hours * rate) + bonus - deduction);
+    }
+
+    function exportCoachesPayrollCSV() {
+      if (!Array.isArray(portalData.coaches) || !portalData.coaches.length) {
+        return showToast('لا توجد بيانات مدربين لتصديرها', true);
+      }
+
+      const headers = [
+        'كود المدرب',
+        'اسم المدرب',
+        'الفرع',
+        'عدد الساعات',
+        'سعر الساعة (ج.م)',
+        'المكافأة (ج.م)',
+        'الخصم (ج.م)',
+        'توتال القبض (ج.م)'
+      ];
+
+      let totalHours = 0;
+      let totalBonus = 0;
+      let totalDeduction = 0;
+      let totalNetPay = 0;
+
+      const rows = portalData.coaches.map(c => {
+        const hours = Number(c.hoursWorked || 0);
+        const rate = Number(c.hourlyRate || 0);
+        const bonus = Number(c.bonus || 0);
+        const deduction = Number(c.deduction || 0);
+        const netPay = calculateNetPay(c);
+
+        totalHours += hours;
+        totalBonus += bonus;
+        totalDeduction += deduction;
+        totalNetPay += netPay;
+
+        return [
+          c.code || '',
+          c.name || '',
+          getBranchName(c.branchId),
+          hours,
+          rate,
+          bonus,
+          deduction,
+          netPay
+        ];
+      });
+
+      const summaryRow = [
+        '',
+        'الإجمالي العام',
+        `عدد المدربين: ${portalData.coaches.length}`,
+        totalHours,
+        '-',
+        totalBonus,
+        totalDeduction,
+        totalNetPay
+      ];
+
+      const csv = '\uFEFF' + [headers, ...rows, summaryRow]
+        .map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const dateStr = new Date().toISOString().split('T')[0];
+      a.href = url;
+      a.download = `osa-coaches-payroll-${dateStr}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('تم تصدير كشف المستحقات مع الإجمالي العام');
+    }
+
+    function exportCoachAttendanceCSV() {
+      if (!Array.isArray(portalData.coachAttendance) || !portalData.coachAttendance.length) {
+        return showToast('لا توجد بيانات حضور للمدربين لتصديرها', true);
+      }
+
+      const headers = [
+        'التاريخ',
+        'الوقت',
+        'كود المدرب',
+        'اسم المدرب'
+      ];
+
+      const rows = portalData.coachAttendance.map(a => [
+        a.date || '',
+        a.time || '',
+        a.coachCode || '',
+        a.coachName || ''
+      ]);
+
+      const csv = '\uFEFF' + [headers, ...rows]
+        .map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const dateStr = new Date().toISOString().split('T')[0];
+      a.href = url;
+      a.download = `osa-coach-attendance-${dateStr}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('تم تصدير سجل حضور المدربين بنجاح');
+    }
+
+    function renderActiveView() {
+      if (!currentSession) return;
+      document.getElementById('login-view').classList.add('hidden');
+      document.getElementById('logout-btn').classList.remove('hidden');
+
+      if (currentSession.role === 'admin') {
+        document.getElementById('coach-view').classList.add('hidden');
+        document.getElementById('admin-view').classList.remove('hidden');
+        renderAdminPanel();
+        return;
+      }
+
+      document.getElementById('admin-view').classList.add('hidden');
+      document.getElementById('coach-view').classList.remove('hidden');
+      renderCoachPanel(currentSession.coachId);
+    }
+
+    function renderCoachPanel(coachId) {
+      const coach = portalData.coaches.find(c => c.id === coachId);
+      if (!coach) return logoutPortal();
+
+      const hours = Number(coach.hoursWorked || 0);
+      const rate = Number(coach.hourlyRate || 0);
+      const bonus = Number(coach.bonus || 0);
+      const deduction = Number(coach.deduction || 0);
+      const netPay = calculateNetPay(coach);
+
+      document.getElementById('coach-welcome-name').textContent = coach.name;
+      document.getElementById('coach-welcome-code').textContent = coach.code || '-';
+      document.getElementById('coach-welcome-meta').textContent = `الفرع: ${getBranchName(coach.branchId)}`;
+
+      document.getElementById('stat-hours').textContent = `${hours} ساعة`;
+      document.getElementById('stat-rate').textContent = `${rate.toLocaleString()} ج.م`;
+      document.getElementById('stat-bonus').textContent = `${bonus.toLocaleString()} ج.م`;
+      document.getElementById('stat-deduction').textContent = `${deduction.toLocaleString()} ج.م`;
+      document.getElementById('stat-net-pay').textContent = `${netPay.toLocaleString()} ج.م`;
+
+      // توليد QR Code الخاص بالمدرب
+      const qrBox = document.getElementById('coach-qr-box');
+      qrBox.innerHTML = '';
+      if (window.QRCode && coach.code) {
+        new QRCode(qrBox, {
+          text: String(coach.code).trim().toUpperCase(),
+          width: 150,
+          height: 150,
+          colorDark: '#0f172a',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      }
+      document.getElementById('coach-qr-label-name').textContent = coach.name;
+      document.getElementById('coach-qr-label-code').textContent = coach.code || 'بدون كود';
+
+      const coachSwimmers = portalData.swimmers.filter(sw => sw.coachId === coach.id);
+      const scheduleIds = Array.from(new Set([
+        ...(coach.scheduleIds || []),
+        ...coachSwimmers.map(sw => sw.scheduleId).filter(Boolean)
+      ]));
+
+      const container = document.getElementById('coach-groups-container');
+      if (!scheduleIds.length) {
+        container.innerHTML = `<div class="glass-card rounded-2xl p-8 text-center text-slate-400 text-sm">لا توجد مجموعات مخصصة لك حالياً</div>`;
+        return;
+      }
+
+      container.innerHTML = scheduleIds.map(schId => {
+        const sch = portalData.schedules.find(s => s.id === schId);
+        if (!sch) return '';
+        const groupSwimmers = coachSwimmers.filter(sw => sw.scheduleId === schId);
+
+        const rowsHtml = groupSwimmers.map(sw => `
+          <tr class="align-top">
+            <td class="p-3 font-bold text-slate-900">
+              <div>${sw.name}</div>
+              <div class="text-[11px] text-slate-400 font-mono">${sw.code}</div>
+            </td>
+            <td class="p-3 text-xs font-semibold text-slate-600">${sw.category || sch.section}</td>
+            <td class="p-3 text-xs font-bold text-sky-700">${sw.remainingSessions} / ${sw.totalSessions} حصة</td>
+            <td class="p-3 min-w-[260px]">
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input id="note-input-${sw.id}" type="text" value="${escapeHtmlAttr(sw.coachNote || '')}"
+                  placeholder="اكتب ملاحظة تظهر في بوابة ولي الأمر..."
+                  class="flex-1 border border-slate-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-sky-500 bg-white" />
+                <button type="button" onclick="saveCoachNoteForSwimmer('${sw.id}')"
+                  class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition shrink-0">
+                  حفظ الملاحظة
+                </button>
+              </div>
+            </td>
+          </tr>
+        `).join('') || `<tr><td colspan="4" class="p-5 text-center text-slate-400 text-xs">لا يوجد سباحون مسجلون تحت اسمك في هذه المجموعة</td></tr>`;
+
+        return `
+          <div class="glass-card rounded-2xl p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <span class="text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-100 px-2.5 py-0.5 rounded-full">${sch.section}</span>
+                <h3 class="text-base font-extrabold text-slate-900 mt-1">${sch.name}</h3>
+                <p class="text-xs text-slate-500">${sch.days} • ${sch.time} • ${getBranchName(sch.branchId)}</p>
+              </div>
+              <span class="text-xs font-extrabold bg-slate-100 text-slate-800 px-3 py-1 rounded-xl">عدد السباحين: ${groupSwimmers.length}</span>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-right">
+                <thead class="bg-slate-100/80 text-slate-600 text-xs">
+                  <tr>
+                    <th class="p-3 rounded-r-xl">السباح</th>
+                    <th class="p-3">القسم</th>
+                    <th class="p-3">الحصص المتبقية</th>
+                    <th class="p-3 rounded-l-xl">ملاحظة الكابتن (تظهر لبوابة ولي الأمر)</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">${rowsHtml}</tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function escapeHtmlAttr(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    async function saveCoachNoteForSwimmer(swimmerId) {
+      const input = document.getElementById(`note-input-${swimmerId}`);
+      if (!input) return;
+      const note = input.value.trim();
+
+      const sw = portalData.swimmers.find(s => s.id === swimmerId);
+      if (sw) sw.coachNote = note;
+
+      if (sbClient) {
+        const { error } = await sbClient.from('swimmers').update({ coach_note: note }).eq('id', swimmerId);
+        if (error) return showToast('تعذر حفظ الملاحظة في السحابة', true);
+      }
+
+      try {
+        const raw = JSON.parse(localStorage.getItem(ADMIN_STORAGE_KEY) || 'null');
+        if (raw && Array.isArray(raw.swimmers)) {
+          const localSw = raw.swimmers.find(s => s.id === swimmerId);
+          if (localSw) {
+            localSw.coachNote = note;
+            localStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(raw));
+          }
+        }
+      } catch {}
+
+      showToast('تم حفظ الملاحظة وستظهر في بوابة ولي الأمر');
+    }
+
+    // مسح QR وتسجيل حضور المدربين (للإدارة)
+    function handleCoachScanSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById('admin-scan-code');
+      const code = input.value.trim().toUpperCase();
+      input.value = '';
+      if (!code) return;
+      processCoachAttendanceByCode(code);
+    }
+
+    async function processCoachAttendanceByCode(code) {
+      const feedback = document.getElementById('coach-scan-feedback');
+      feedback.classList.remove('hidden');
+
+      const coach = portalData.coaches.find(c => String(c.code || '').trim().toUpperCase() === code.toUpperCase());
+      if (!coach) {
+        feedback.className = 'p-3.5 rounded-xl border text-xs font-bold bg-rose-50 border-rose-200 text-rose-800';
+        feedback.textContent = `لم يتم العثور على مدرب بالكود: ${code}`;
+        return showToast('كود المدرب غير مسجل', true);
+      }
+
+      const today = new Date().toISOString().split('T')[0];
+      const alreadyRecorded = portalData.coachAttendance.some(a => a.coachId === coach.id && a.date === today);
+      if (alreadyRecorded) {
+        feedback.className = 'p-3.5 rounded-xl border text-xs font-bold bg-amber-50 border-amber-200 text-amber-900';
+        feedback.textContent = `تم تسجيل حضور ${coach.name} اليوم بالفعل.`;
+        return showToast('حضور المدرب مسجل اليوم بالفعل', true);
+      }
+
+      const now = new Date();
+      const timeStr = now.toTimeString().slice(0, 5);
+      const record = {
+        id: 'catt-' + Date.now(),
+        coachId: coach.id,
+        coachCode: coach.code || '',
+        coachName: coach.name,
+        date: today,
+        time: timeStr
+      };
+
+      portalData.coachAttendance.unshift(record);
+      saveLocalCoachAttendance(portalData.coachAttendance);
+
+      if (sbClient) {
+        const { error } = await sbClient.from('coach_attendance').upsert([{
+          id: record.id,
+          coach_id: record.coachId,
+          coach_code: record.coachCode,
+          coach_name: record.coachName,
+          attendance_date: record.date,
+          attendance_time: record.time
+        }], { onConflict: 'id' });
+        if (error) {
+          showToast('تم الحفظ محلياً (تأكد من إنشاء جدول coach_attendance في Supabase)', true);
+        }
+      }
+
+      renderCoachAttendanceTable();
+      feedback.className = 'p-3.5 rounded-xl border text-xs font-bold bg-emerald-50 border-emerald-200 text-emerald-900';
+      feedback.textContent = `تم تسجيل حضور ${coach.name} (${coach.code}) الساعة ${timeStr}`;
+      showToast(`تم تسجيل حضور ${coach.name}`);
+    }
+
+    async function startCoachCameraScanner() {
+      if (!window.Html5Qrcode) return showToast('مكتبة الكاميرا غير متاحة', true);
+      if (html5CoachScanner) return;
+      try {
+        html5CoachScanner = new Html5Qrcode('coach-qr-reader');
+        await html5CoachScanner.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          (decodedText) => {
+            processCoachAttendanceByCode(decodedText.trim());
+          }
+        );
+        showToast('تم تشغيل كاميرا مسح QR المدربين');
+      } catch {
+        html5CoachScanner = null;
+        showToast('تعذر فتح الكاميرا، تأكد من الإذن ورابط HTTPS', true);
+      }
+    }
+
+    async function stopCoachCameraScanner() {
+      if (!html5CoachScanner) return;
+      try {
+        await html5CoachScanner.stop();
+        await html5CoachScanner.clear();
+      } catch {}
+      html5CoachScanner = null;
+    }
+
+    function renderCoachAttendanceTable() {
+      const today = new Date().toISOString().split('T')[0];
+      const todayCount = portalData.coachAttendance.filter(a => a.date === today).length;
+      document.getElementById('coach-att-today-count').textContent = `حضور اليوم: ${todayCount}`;
+
+      document.getElementById('admin-coach-att-body').innerHTML = portalData.coachAttendance.map(a => `
+        <tr>
+          <td class="p-2.5 font-mono">${a.date}</td>
+          <td class="p-2.5 font-mono">${a.time || '-'}</td>
+          <td class="p-2.5 font-mono font-bold text-sky-700">${a.coachCode || '-'}</td>
+          <td class="p-2.5 font-bold text-slate-900">${a.coachName || '-'}</td>
+        </tr>
+      `).join('') || `<tr><td colspan="4" class="p-5 text-center text-slate-400">لا توجد تسجيلات حضور للمدربين بعد</td></tr>`;
+    }
+
+    function renderAdminPanel() {
+      const select = document.getElementById('admin-coach-select');
+      const prevId = select.value;
+      select.innerHTML = portalData.coaches.map(c =>
+        `<option value="${c.id}">${c.name} (${c.code || 'بدون كود'})</option>`
+      ).join('');
+      if (prevId && portalData.coaches.some(c => c.id === prevId)) {
+        select.value = prevId;
+      }
+      loadCoachIntoAdminForm();
+      renderCoachAttendanceTable();
+    }
+
+    function loadCoachIntoAdminForm() {
+      const coachId = document.getElementById('admin-coach-select').value;
+      const coach = portalData.coaches.find(c => c.id === coachId);
+      if (!coach) return;
+
+      document.getElementById('admin-selected-code').textContent = coach.code || 'بدون كود';
+      document.getElementById('adm-hours').value = Number(coach.hoursWorked || 0);
+      document.getElementById('adm-rate').value = Number(coach.hourlyRate || 0);
+      document.getElementById('adm-bonus').value = Number(coach.bonus || 0);
+      document.getElementById('adm-deduction').value = Number(coach.deduction || 0);
+      updateAdminPayPreview();
+    }
+
+    function updateAdminPayPreview() {
+      const hours = Number(document.getElementById('adm-hours').value || 0);
+      const rate = Number(document.getElementById('adm-rate').value || 0);
+      const bonus = Number(document.getElementById('adm-bonus').value || 0);
+      const deduction = Number(document.getElementById('adm-deduction').value || 0);
+      const total = Math.max(0, (hours * rate) + bonus - deduction);
+      document.getElementById('admin-preview-pay').textContent = `${total.toLocaleString()} ج.م`;
+    }
+
+    async function saveAdminCoachPayroll(e) {
+      e.preventDefault();
+      const coachId = document.getElementById('admin-coach-select').value;
+      const coach = portalData.coaches.find(c => c.id === coachId);
+      if (!coach) return;
+
+      const hoursWorked = Math.max(0, Number(document.getElementById('adm-hours').value || 0));
+      const hourlyRate = Math.max(0, Number(document.getElementById('adm-rate').value || 0));
+      const bonus = Math.max(0, Number(document.getElementById('adm-bonus').value || 0));
+      const deduction = Math.max(0, Number(document.getElementById('adm-deduction').value || 0));
+
+      coach.hoursWorked = hoursWorked;
+      coach.hourlyRate = hourlyRate;
+      coach.bonus = bonus;
+      coach.deduction = deduction;
+
+      if (sbClient) {
+        const { error } = await sbClient.from('coaches').update({
+          hours_worked: hoursWorked,
+          hourly_rate: hourlyRate,
+          bonus,
+          deduction
+        }).eq('id', coachId);
+        if (error) return showToast(`تعذر الحفظ في Supabase: ${error.message}`, true);
+      }
+
+      try {
+        const raw = JSON.parse(localStorage.getItem(ADMIN_STORAGE_KEY) || 'null');
+        if (raw && Array.isArray(raw.coaches)) {
+          const localCoach = raw.coaches.find(c => c.id === coachId);
+          if (localCoach) {
+            localCoach.hoursWorked = hoursWorked;
+            localCoach.hourlyRate = hourlyRate;
+            localCoach.bonus = bonus;
+            localCoach.deduction = deduction;
+            localStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(raw));
+          }
+        }
+      } catch {}
+
+      updateAdminPayPreview();
+      showToast(`تم تحديث مستحقات ${coach.name}`);
+    }
+
+    initSupabase();
+    fetchPortalData();
+  </script>
+</body>
+</html>
