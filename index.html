@@ -42,6 +42,83 @@
       }
       .no-print { display: none !important; }
     }
+    /* ===== تأثيرات مستوحاة من Magic UI ===== */
+
+    /* Dot Pattern */
+    body::before {
+      content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+      background-image: radial-gradient(rgba(2, 132, 199, 0.18) 1px, transparent 1px);
+      background-size: 22px 22px;
+      -webkit-mask-image: radial-gradient(circle at 50% 0, #000, transparent 75%);
+      mask-image: radial-gradient(circle at 50% 0, #000, transparent 75%);
+    }
+
+    /* Meteors */
+    header { overflow: hidden; }
+    header > div { position: relative; z-index: 1; }
+    .meteor {
+      position: absolute; width: 2px; height: 2px; border-radius: 50%;
+      background: #a5f3fc; opacity: 0; pointer-events: none;
+      animation: meteor linear infinite;
+    }
+    .meteor::after {
+      content: ''; position: absolute; top: 0; left: 2px; width: 60px; height: 1px;
+      background: linear-gradient(90deg, #67e8f9, transparent);
+    }
+    @keyframes meteor {
+      0% { transform: rotate(-30deg) translateX(0); opacity: 0.8; }
+      100% { transform: rotate(-30deg) translateX(-360px); opacity: 0; }
+    }
+
+    /* Magic Card */
+    .glass-card { position: relative; transition: transform 0.2s ease, box-shadow 0.2s ease; }
+    .glass-card, html.dark .glass-card {
+      background-image: radial-gradient(280px circle at var(--mx, -500px) var(--my, -500px), rgba(14, 165, 233, 0.13), transparent 70%);
+    }
+    #coach-groups-container > .glass-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 16px 30px -12px rgba(2, 132, 199, 0.3);
+    }
+
+    /* Border Beam: كارت الدخول وكارت الـ QR */
+    @property --beam { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+    #login-view::before, #coach-qr-printable::before {
+      content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 2px;
+      background: conic-gradient(from var(--beam), transparent 0 75%, #0ea5e9 88%, #10b981 96%, transparent);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor; mask-composite: exclude;
+      pointer-events: none; animation: beam 5s linear infinite;
+    }
+    @keyframes beam { to { --beam: 360deg; } }
+
+    /* Shimmer Button */
+    main form button[type="submit"] { position: relative; overflow: hidden; }
+    main form button[type="submit"]::after {
+      content: ''; position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(110deg, transparent 40%, rgba(255,255,255,0.35) 50%, transparent 60%);
+      transform: translateX(-100%); animation: shimmer 3.5s ease-in-out infinite;
+    }
+    @keyframes shimmer { 60%, 100% { transform: translateX(100%); } }
+
+    /* Blur Fade */
+    main > section > * { animation: blurFade 0.45s ease backwards; }
+    main > section > :nth-child(2) { animation-delay: 0.1s; }
+    div.fixed.inset-0 > div { animation: popIn 0.25s ease backwards; }
+    @keyframes blurFade { from { opacity: 0; transform: translateY(10px); filter: blur(5px); } }
+    @keyframes popIn { from { opacity: 0; transform: scale(0.95); } }
+
+    /* Confetti */
+    .confetti { position: fixed; top: 45%; left: 50%; width: 8px; height: 12px; z-index: 60; pointer-events: none; }
+
+    @media print {
+      #coach-qr-printable::before { display: none; }
+      *, *::before, *::after { animation: none !important; }
+      body::before, .confetti, .meteor { display: none !important; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      .meteor { display: none; }
+    }
   </style>
 </head>
 <body class="text-slate-800 min-h-screen">
@@ -883,6 +960,7 @@
       feedback.className = 'p-3.5 rounded-xl border text-xs font-bold bg-emerald-50 border-emerald-200 text-emerald-900';
       feedback.textContent = `تم تسجيل حضور ${coach.name} (${coach.code}) الساعة ${timeStr}`;
       showToast(`تم تسجيل حضور ${coach.name}`);
+      celebrate();
     }
 
     async function startCoachCameraScanner() {
@@ -1005,6 +1083,7 @@
 
       updateAdminPayPreview();
       showToast(`تم تحديث مستحقات ${coach.name}`);
+      celebrate();
     }
 
     async function bootstrapPortal() {
@@ -1020,6 +1099,93 @@
         localStorage.removeItem(SESSION_KEY);
       }
     }
+
+    /* ===== Magic UI: السلوك ===== */
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // Number Ticker: يعد بس لما الرقم يتغير
+    function initTicker(el) {
+      let shown = 0;
+      let final = '';
+      let writing = null;
+      let raf = 0;
+      const write = (text) => { writing = text; el.textContent = text; };
+      const run = () => {
+        const text = el.textContent;
+        if (text === writing) return;
+        cancelAnimationFrame(raf);
+        writing = null;
+        const match = text.match(/^([\d,]+(?:\.\d+)?)(.*)$/);
+        if (text === final || reduceMotion || !match) { final = text; return; }
+        final = text;
+        const from = shown;
+        const to = Number(match[1].replace(/,/g, ''));
+        shown = to;
+        let start = null;
+        const step = (now) => {
+          start ??= now;
+          const p = Math.min(1, (now - start) / 900);
+          const value = Math.round(from + (to - from) * (1 - Math.pow(1 - p, 3)));
+          write(p < 1 ? value.toLocaleString('en-US') + match[2] : final);
+          if (p < 1) raf = requestAnimationFrame(step);
+        };
+        write(from.toLocaleString('en-US') + match[2]);
+        raf = requestAnimationFrame(step);
+      };
+      new MutationObserver(run).observe(el, { childList: true });
+      run();
+    }
+
+    // Meteors
+    (() => {
+      const header = document.querySelector('header');
+      for (let i = 0; i < 10; i++) {
+        const m = document.createElement('span');
+        m.className = 'meteor';
+        m.style.left = `${10 + Math.random() * 100}%`;
+        m.style.top = `${Math.random() * 60 - 20}%`;
+        m.style.animationDelay = `${Math.random() * 6}s`;
+        m.style.animationDuration = `${4 + Math.random() * 4}s`;
+        header.appendChild(m);
+      }
+    })();
+
+    // Magic Card (يشتغل كمان على الكروت اللي بتترسم بعدين)
+    let litCard = null;
+    document.addEventListener('pointermove', (e) => {
+      const card = e.target.closest?.('.glass-card') || null;
+      if (litCard && litCard !== card) {
+        litCard.style.removeProperty('--mx');
+        litCard.style.removeProperty('--my');
+      }
+      litCard = card;
+      if (!card) return;
+      const r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', `${e.clientX - r.left}px`);
+      card.style.setProperty('--my', `${e.clientY - r.top}px`);
+    });
+
+    // Confetti
+    function celebrate() {
+      if (reduceMotion) return;
+      const colors = ['#0ea5e9', '#10b981', '#f59e0b', '#67e8f9', '#f43f5e'];
+      for (let i = 0; i < 70; i++) {
+        const c = document.createElement('span');
+        c.className = 'confetti';
+        c.style.background = colors[i % colors.length];
+        document.body.appendChild(c);
+        const x = (Math.random() - 0.5) * 520;
+        const y = -80 - Math.random() * 260;
+        c.animate([
+          { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
+          { transform: `translate(${x}px, ${y}px) rotate(${Math.random() * 360}deg)`, opacity: 1, offset: 0.45 },
+          { transform: `translate(${x * 1.2}px, ${y + 320}px) rotate(${Math.random() * 720}deg)`, opacity: 0 }
+        ], { duration: 1300 + Math.random() * 500, easing: 'cubic-bezier(.2,.6,.4,1)' }).onfinish = () => c.remove();
+      }
+    }
+
+    ['stat-hours', 'stat-rate', 'stat-bonus', 'stat-deduction', 'stat-net-pay', 'admin-preview-pay']
+      .forEach((id) => initTicker(document.getElementById(id)));
 
     bootstrapPortal();
   </script>
