@@ -301,6 +301,7 @@
     const ADMIN_STORAGE_KEY = 'osa_academy_v2_11_state';
     const PORTAL_CFG_KEY = 'osa_coach_portal_cfg';
     const COACH_ATT_KEY = 'osa_coach_attendance_local';
+    const SESSION_KEY = 'osa_coach_portal_session';
 
     const DEFAULT_SB_URL = 'https://adersxizhlcpupzihlor.supabase.co';
     const DEFAULT_SB_KEY = 'sb_publishable_8G7NbhUx3HJaPSFvcBj5FA_w4pIQBAK';
@@ -506,6 +507,7 @@
 
       if (normalizeText(inputName) === normalizeText(ADMIN_NAME) && inputCode === ADMIN_CODE) {
         currentSession = { role: 'admin', name: ADMIN_NAME, code: ADMIN_CODE };
+        localStorage.setItem(SESSION_KEY, JSON.stringify(currentSession));
         await refreshPortalData();
         renderActiveView();
         showToast('مرحباً بك في وضع الإدارة');
@@ -523,6 +525,7 @@
       }
 
       currentSession = { role: 'coach', coachId: matchedCoach.id };
+      localStorage.setItem(SESSION_KEY, JSON.stringify(currentSession));
       renderActiveView();
       showToast(`أهلاً بك ${matchedCoach.name}`);
     }
@@ -530,6 +533,7 @@
     function logoutPortal() {
       stopCoachCameraScanner();
       currentSession = null;
+      localStorage.removeItem(SESSION_KEY);
       document.getElementById('login-view').classList.remove('hidden');
       document.getElementById('coach-view').classList.add('hidden');
       document.getElementById('admin-view').classList.add('hidden');
@@ -1003,8 +1007,24 @@
       showToast(`تم تحديث مستحقات ${coach.name}`);
     }
 
-    initSupabase();
-    fetchPortalData();
+    async function bootstrapPortal() {
+      initSupabase();
+      await fetchPortalData();
+      try {
+        const savedSession = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+        if (savedSession && (savedSession.role === 'admin' || savedSession.role === 'coach')) {
+          currentSession = savedSession;
+          renderActiveView();
+        }
+      } catch {
+        localStorage.removeItem(SESSION_KEY);
+      }
+    }
+
+    bootstrapPortal();
   </script>
 </body>
 </html>
+```[cite: 3]
+
+احفظ الملف وارفع التحديث على GitHub Pages، وسيظل الحساب مفتوحاً بعد إغلاق وإعادة فتح الصفحة حتى تضغط على زر **خروج**.
