@@ -541,6 +541,7 @@
               scheduleId: sw.schedule_id || '',
               coachId: sw.coach_id || '',
               category: sw.category || '',
+              schoolLevel: sw.school_level || sw.schoolLevel || sw.level || '',
               remainingSessions: Number(sw.remaining_sessions || 0),
               totalSessions: Number(sw.total_sessions || 0),
               coachNote: sw.coach_note || ''
@@ -566,6 +567,7 @@
           })),
           swimmers: (raw.swimmers || []).map(sw => ({
             ...sw,
+            schoolLevel: sw.schoolLevel || sw.school_level || sw.level || '',
             coachNote: sw.coachNote || sw.coach_note || ''
           })),
           coachAttendance: localAtt
@@ -818,12 +820,18 @@
         if (!sch) return '';
         const groupSwimmers = coachSwimmers.filter(sw => sw.scheduleId === schId);
 
-        const rowsHtml = groupSwimmers.map(sw => `
+        const rowsHtml = groupSwimmers.map(sw => {
+          const levelBadge = sw.schoolLevel
+            ? `<span class="inline-block text-[11px] font-extrabold bg-sky-50 text-sky-700 border border-sky-200 px-2.5 py-0.5 rounded-lg whitespace-nowrap">${escapeHtmlAttr(sw.schoolLevel)}</span>`
+            : `<span class="text-slate-400 text-xs">—</span>`;
+
+          return `
           <tr class="align-top">
             <td class="p-3 font-bold text-slate-900">
               <div>${sw.name}</div>
               <div class="text-[11px] text-slate-400 font-mono">${sw.code}</div>
             </td>
+            <td class="p-3 text-xs">${levelBadge}</td>
             <td class="p-3 text-xs font-semibold text-slate-600">${sw.category || sch.section}</td>
             <td class="p-3 text-xs font-bold text-sky-700">${sw.remainingSessions} / ${sw.totalSessions} حصة</td>
             <td class="p-3 min-w-[260px]">
@@ -838,7 +846,8 @@
               </div>
             </td>
           </tr>
-        `).join('') || `<tr><td colspan="4" class="p-5 text-center text-slate-400 text-xs">لا يوجد سباحون مسجلون تحت اسمك في هذه المجموعة</td></tr>`;
+        `;
+        }).join('') || `<tr><td colspan="5" class="p-5 text-center text-slate-400 text-xs">لا يوجد سباحون مسجلون تحت اسمك في هذه المجموعة</td></tr>`;
 
         return `
           <div class="glass-card rounded-2xl p-5 shadow-sm space-y-4">
@@ -856,6 +865,7 @@
                 <thead class="bg-slate-100/80 text-slate-600 text-xs">
                   <tr>
                     <th class="p-3 rounded-r-xl">السباح</th>
+                    <th class="p-3">Level</th>
                     <th class="p-3">القسم</th>
                     <th class="p-3">الحصص المتبقية</th>
                     <th class="p-3 rounded-l-xl">ملاحظة الكابتن (تظهر لبوابة ولي الأمر)</th>
